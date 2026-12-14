@@ -61,7 +61,7 @@ See the [November 27, 2026 field acceptance record](docs/v0.7.0-field-acceptance
 
 ### Local interface and web access
 
-- Navigate the device using a **128×64 OLED** and **UP / DOWN / OK** buttons.
+- Navigate the device using a **128×64 OLED** and a **rotary encoder**: turn to move, press for OK.
 - Enable a local Wi-Fi access point and view Ethernet status, LLDP/CDP neighbors, PROFINET results and counters, and DHCP results in a browser.
 - Start or stop a DHCP test through the web dashboard.
 - Export a JSON diagnostic report, with network identifiers omitted by default.
@@ -81,7 +81,7 @@ By default, Syndetis does not start an IPv4 diagnostic session until you explici
 
 ### Navigation
 
-Use UP and DOWN to move through menus, press OK to select, and hold OK for approximately 500 ms to go back. Numeric editors support button repeat.
+Turn the encoder to move through menus: clockwise moves down the list and anticlockwise moves up. Press the knob to select, and hold it for approximately 500 ms to go back. In the numeric editors clockwise increases the value, and turning quickly steps it five at a time.
 
 Main menu order in v0.7.0 is **Link & IP**, **Switch Info**, **PROFINET**, **Network Tests**, **Device Info**, **Web Access**, **About**, **Settings**, **Diagnostic Report**.
 
@@ -179,21 +179,23 @@ If the upload can't connect, the board almost certainly isn't in the bootloader,
 
 ### Wiring it as a working unit
 
-Once it's flashed, the adapter comes off and the board needs an OLED, three buttons and 5V power. This is the same circuit as [Wiring and assembly](#wiring-and-assembly-current-prototype) below, written against the labels actually printed on my board.
+Once it's flashed, the adapter comes off and the board needs an OLED, a rotary encoder module and 5V power. This is the same circuit as [Wiring and assembly](#wiring-and-assembly-current-prototype) below, written against the labels actually printed on my board.
 
-| Part               | Connects to board pin | GPIO   | Notes                           |
-|:-------------------|:----------------------|:-------|:--------------------------------|
-| OLED VCC           | `3V3`                 | –      | 3.3V, not 5V                    |
-| OLED GND           | `GND`                 | –      |                                 |
-| OLED SDA           | `CFG`                 | GPIO32 |                                 |
-| OLED SCL           | `485_EN`              | GPIO33 |                                 |
-| UP button          | `IO36`                | GPIO36 | 10 kΩ to `3V3`, button to `GND` |
-| DOWN button        | `IO39`                | GPIO39 | 10 kΩ to `3V3`, button to `GND` |
-| OK button          | `RXD`                 | GPIO5  | 10 kΩ to `3V3`, button to `GND` |
-| Power bank +5V     | `5V`                  | –      | Regulated 5V only               |
-| Power bank 0V      | `GND`                 | –      |                                 |
+| Part               | Connects to board pin | GPIO   | Notes                            |
+|:-------------------|:----------------------|:-------|:---------------------------------|
+| OLED VCC           | `3V3`                 | –      | 3.3V, not 5V                     |
+| OLED GND           | `GND`                 | –      |                                  |
+| OLED SDA           | `CFG`                 | GPIO32 |                                  |
+| OLED SCL           | `485_EN`              | GPIO33 |                                  |
+| Encoder CLK        | `IO39`                | GPIO39 | Module has its own 10 kΩ pull-up |
+| Encoder DT         | `IO36`                | GPIO36 | Module has its own 10 kΩ pull-up |
+| Encoder SW         | `RXD`                 | GPIO5  | Firmware enables the pull-up     |
+| Encoder +          | `3V3`                 | –      | 3.3V, not 5V                     |
+| Encoder GND        | `GND`                 | –      |                                  |
+| Power bank +5V     | `5V`                  | –      | Regulated 5V only                |
+| Power bank 0V      | `GND`                 | –      |                                  |
 
-Each button needs its own 10 kΩ pull-up, because GPIO36 and GPIO39 have no internal pull-ups and the firmware turns them off on GPIO5 as well. GPIO5 is a boot-strapping pin, so I keep my finger off OK whilst the board powers up. With that wired, plug in an Ethernet cable and the OLED should show the splash screen and then the main menu.
+The encoder is an HW-040 module (the same thing as a KY-040) and it needs no extra resistors. GPIO36 and GPIO39 have no internal pull-ups, but the module carries its own 10 kΩ pull-ups on CLK and DT, fed from its `+` pin. That's why `+` has to go to `3V3` and never to `5V`. The SW pin has no resistor on most of these modules, so the firmware turns on the ESP32's internal pull-up for it. GPIO5 is a boot-strapping pin, so I keep my hand off the knob whilst the board powers up. With that wired, plug in an Ethernet cable and the OLED should show the splash screen and then the main menu.
 
 There's a longer write-up of the board in [docs/WT32-ETH01.md](docs/WT32-ETH01.md).
 
@@ -205,8 +207,7 @@ There's a longer write-up of the board in [docs/WT32-ETH01.md](docs/WT32-ETH01.m
 | ---: | --- | --- |
 | 1 | WT32-ETH01 | ESP32, 4 MB flash, onboard LAN8720-family RMII PHY, 10/100 Mbps |
 | 1 | OLED display | SH1106, 128×64, I²C, suitable for 3.3V operation |
-| 3 | Momentary push buttons | Normally open; UP, DOWN, OK |
-| 3 | Resistors | 10 kΩ, one external pull-up per button |
+| 1 | Rotary encoder module | HW-040 / KY-040, with push switch and onboard 10 kΩ pull-ups on CLK and DT |
 | 1 | Power source | Regulated 5V USB power bank and suitable power leads |
 | 1 | USB-UART adapter | 3.3V logic, for initial flashing and recovery |
 | As needed | Wiring and assembly materials | Jumper wires, breadboard or prototyping board |
@@ -219,17 +220,17 @@ Current GPIO assignments:
 | Connection | GPIO |
 | --- | --- |
 | OLED SDA / SCL | GPIO32 / GPIO33 |
-| UP / DOWN / OK | GPIO36 / GPIO39 / GPIO5 |
+| Encoder CLK / DT / SW | GPIO39 / GPIO36 / GPIO5 |
 
 The OLED address is detected at `0x3C` or `0x3D`; automatic probing expects exactly one responding address. The authoritative pin mapping and board settings are in [`main/board.h`](main/board.h).
 
 ### Wiring and assembly (current prototype)
 
-The current build uses a WT32-ETH01, an SH1106 128×64 I²C OLED, three active-low navigation buttons, and three external 10 kΩ pull-up resistors. It is powered from a **regulated 5V USB power bank output connected to the board's 5V and GND pins**, not through a USB connector on the WT32-ETH01.
+The current build uses a WT32-ETH01, an SH1106 128×64 I²C OLED, and an HW-040 (KY-040) rotary encoder module with a push switch. It is powered from a **regulated 5V USB power bank output connected to the board's 5V and GND pins**, not through a USB connector on the WT32-ETH01.
 
-![Syndetis prototype wiring overview](docs/images/wiring_simple.png)
+![Syndetis wiring overview with the OLED, rotary encoder and power bank](docs/images/wiring_encoder.svg)
 
-[Open the full-size wiring overview](docs/images/wiring_simple.png)
+[Open the full-size wiring overview](docs/images/wiring_encoder.svg)
 
 **OLED connections**
 
@@ -240,31 +241,23 @@ The current build uses a WT32-ETH01, an SH1106 128×64 I²C OLED, three active-l
 | SDA | GPIO32 |
 | SCL | GPIO33 |
 
-**Button connections (active-low)**
+**Rotary encoder connections**
 
-Use the following circuit independently for each of the three buttons:
+The module's header is marked `CLK`, `DT`, `SW`, `+` and `GND`. It takes five wires and no extra resistors.
 
-```text
-3.3V ──[10 kΩ]──┬── GPIO input
-                │
-             [BUTTON]
-                │
-               GND
-```
+| Encoder pin | WT32-ETH01 connection | Purpose |
+| --- | --- | --- |
+| CLK | GPIO39 (`IO39`) | Rotation, channel A |
+| DT | GPIO36 (`IO36`) | Rotation, channel B |
+| SW | GPIO5 (`RXD`) | Push switch, LOW when pressed |
+| + | 3.3V | Feeds the module's pull-ups |
+| GND | GND | Common return |
 
-The GPIO connects to the junction between the pull-up resistor and the normally open momentary push button. The resistor connects to the WT32-ETH01's 3.3V rail, not to 5V.
+All three signals are active-low. CLK and DT idle HIGH through the module's own 10 kΩ pull-ups and pulse LOW one after the other as the knob turns, and the order tells the firmware which way it went. GPIO36 and GPIO39 are input-only pins with no internal pull-ups, so those two resistors on the module are doing real work. **Connect `+` to the 3.3V rail, not to 5V**, otherwise the pull-ups put 5V on the GPIOs.
 
-- **Released:** the pull-up holds the GPIO HIGH (3.3V).
-- **Pressed:** the button connects the GPIO to GND, making it LOW (0V).
-- Use one separate 10 kΩ resistor per GPIO; all three circuits share the board's 3.3V rail and GND.
+The SW pull-up position is left empty on most of these modules, so the firmware enables the ESP32's internal pull-up on GPIO5. A bare encoder without the carrier board needs a 10 kΩ resistor from each of CLK and DT to 3.3V.
 
-| Button | GPIO | External resistor | Switch connection |
-| --- | --- | --- | --- |
-| UP | GPIO36 | 10 kΩ from GPIO36 to board 3.3V | GPIO36 to GND when pressed |
-| DOWN | GPIO39 | 10 kΩ from GPIO39 to board 3.3V | GPIO39 to GND when pressed |
-| OK | GPIO5 | 10 kΩ from GPIO5 to board 3.3V | GPIO5 to GND when pressed |
-
-Each GPIO input should be held HIGH through its own **10 kΩ pull-up to the WT32-ETH01's 3.3V rail** and pulled LOW by its button when pressed. The three buttons share a common GND return. **Do not connect 3.3V directly to GND when a button is pressed.** GPIO36 and GPIO39 require external pull-ups; the firmware also disables internal pulls for all three buttons.
+If the menu moves the wrong way for your module, swap the CLK and DT wires or set `ENCODER_REVERSE` to 1 in [`main/board.h`](main/board.h).
 
 **Power connections**
 
@@ -273,16 +266,16 @@ Each GPIO input should be held HIGH through its own **10 kΩ pull-up to the WT32
 | Regulated +5V | 5V pin |
 | 0V / negative | GND pin |
 
-**Important:** Check the actual WT32-ETH01 module pin labels before making connections; the diagram is a simplified overview, not a pin-position-accurate schematic. Use only a suitable regulated 5V power source on the 5V input, and verify polarity and common ground before powering on. Never apply 5V to a GPIO or the 3.3V rail. GPIO5 is a boot-strapping pin on the ESP32; avoid holding OK during reset or power-up. The present prototype uses a power bank; it has no integrated battery charging circuit.
+**Important:** Check the actual WT32-ETH01 module pin labels before making connections; the diagram is a simplified overview, not a pin-position-accurate schematic. Use only a suitable regulated 5V power source on the 5V input, and verify polarity and common ground before powering on. Never apply 5V to a GPIO or the 3.3V rail. GPIO5 is a boot-strapping pin on the ESP32; avoid pressing the knob during reset or power-up. The present prototype uses a power bank; it has no integrated battery charging circuit.
 
 This is still prototype hardware; a custom PCB and enclosure are potential future improvements.
 
 ### First installation and smoke test
 
-1. With power disconnected, assemble the OLED and buttons using the wiring tables above.
+1. With power disconnected, assemble the OLED and rotary encoder using the wiring tables above.
 2. Obtain the [current firmware release](https://github.com/theo79/Syndetis/releases/tag/v0.7.0) or build the firmware from source as described below.
 3. Use a 3.3V-logic USB-UART adapter and follow [`RESTORE_USB.md`](RESTORE_USB.md) and the release documentation for initial flashing. A raw OTA application image alone is not a complete blank-device installation. The adapter wiring and the PlatformIO upload steps are shown in [`docs/WT32-ETH01.md`](docs/WT32-ETH01.md).
-4. After flashing, boot normally with the programming strap released. Check that the OLED displays the main menu and that all three buttons respond.
+4. After flashing, boot normally with the programming strap released. Check that the OLED displays the main menu and that the encoder moves the selection in both directions and its push switch selects.
 5. Connect to a known working Ethernet port. Check **Link & IP**, then **Switch Info** if the connected equipment advertises LLDP/CDP.
 6. On an authorized test network, run DHCP and ping as appropriate, then release the active IPv4 configuration.
 7. Enable Web Access, open the dashboard, download a diagnostic report, and disable Web Access when finished.
@@ -344,6 +337,23 @@ On the device, open **Settings → Firmware Update** and use one of the followin
 | Ethernet (after IPv4 is configured) | `http://<device-ip>:8080/update` |
 
 Upload a trusted, **strictly newer** Syndetis application `.bin` image. The firmware uses two OTA application slots, image validation, and trial-boot rollback.
+
+### Uploading from PlatformIO
+
+For my own builds I skip the browser and upload from the command line. `scripts/pio_ota.py` adds an `ota` target that sends the built image to the same update page.
+
+1. Raise `PROJECT_VER` in `CMakeLists.txt`. The device refuses anything that isn't a higher `x.y.z` than the version it's running.
+2. On the device, open **Settings → Firmware Update**. The Wi-Fi hotspot is off until you do this. The OLED then shows the `Syndetis-XXXX` network name and its password, and the device accepts an upload for about three minutes.
+3. Join that hotspot from the computer. No Ethernet cable is needed.
+4. Build and upload:
+
+   ```bash
+   pio run -t ota
+   ```
+
+The device verifies the image, reboots into it, and rolls back by itself if the new firmware doesn't come up properly. To update over Ethernet instead, set `custom_ota_host` in `platformio.ini` to the device's address, or set `SYNDETIS_OTA_HOST` for a single run.
+
+This only works once the board is running Syndetis with a working rotary encoder, because step 2 needs the menu. A blank board, or one with no working input, still has to be flashed through the USB-UART adapter as described in [docs/WT32-ETH01.md](docs/WT32-ETH01.md).
 
 Download `Syndetis-v0.7.0.bin` and its SHA-256 checksum file from the [current stable release](https://github.com/theo79/Syndetis/releases/tag/v0.7.0).
 

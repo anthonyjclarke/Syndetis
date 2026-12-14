@@ -3,9 +3,12 @@
 // The only location for board wiring and OLED module adjustments.
 #define BOARD_SDA 32
 #define BOARD_SCL 33
-#define BOARD_UP 36
-#define BOARD_DOWN 39
-#define BOARD_OK 5
+// Rotary encoder module (KY-040 style): CLK and DT are pulled up to 3V3 by the
+// module's own 10 k resistors (GPIO36/39 have no internal pulls); the firmware
+// enables the internal pull-up on the push switch.
+#define BOARD_ENC_CLK 39
+#define BOARD_ENC_DT 36
+#define BOARD_ENC_SW 5
 
 // 0 = probe both SH1106 addresses and require exactly one ACK.
 // Set to 0x3C or 0x3D only to resolve ambiguity; it is still probed.
@@ -16,6 +19,12 @@
 #define BUTTON_DEBOUNCE_MS 30
 #define BUTTON_HOLD_MS 500
 #define SPLASH_DURATION_MS 3000
+// Set to 1 if clockwise moves the menu up instead of down.
+#define ENCODER_REVERSE 0
+// Editor pages only: a detent within ENCODER_FAST_MS of the previous one in the
+// same direction counts as ENCODER_FAST_STEPS steps.
+#define ENCODER_FAST_MS 50
+#define ENCODER_FAST_STEPS 5
 
 // WT32-ETH01 onboard LAN8720A and external oscillator (see README sources).
 #define BOARD_ETH_PHY_ADDRESS 1

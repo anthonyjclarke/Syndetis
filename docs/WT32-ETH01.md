@@ -28,18 +28,18 @@ The catch is that three of the pins Syndetis needs aren't labelled with GPIO num
 |:------------|:-------|:-----------------------------------------|
 | `CFG`       | GPIO32 | OLED SDA                                 |
 | `485_EN`    | GPIO33 | OLED SCL                                 |
-| `IO36`      | GPIO36 | UP button, 10 kΩ pull-up to 3V3          |
-| `IO39`      | GPIO39 | DOWN button, 10 kΩ pull-up to 3V3        |
-| `RXD`       | GPIO5  | OK button, 10 kΩ pull-up to 3V3          |
-| `3V3`       | –      | OLED VCC and the three pull-ups          |
+| `IO39`      | GPIO39 | Rotary encoder CLK                       |
+| `IO36`      | GPIO36 | Rotary encoder DT                        |
+| `RXD`       | GPIO5  | Rotary encoder SW (push switch)          |
+| `3V3`       | –      | OLED VCC and encoder `+`                 |
 | `5V`        | –      | Power in from the power bank             |
-| `GND`       | –      | OLED GND, button returns, power return   |
+| `GND`       | –      | OLED GND, encoder GND, power return      |
 | `TX0`       | GPIO1  | Flashing and serial monitor              |
 | `RX0`       | GPIO3  | Flashing and serial monitor              |
 | `IO0`       | GPIO0  | Held to GND to flash, Ethernet clock in  |
 | `EN`        | –      | Reset when tapped to GND                 |
 
-The firmware side of this mapping lives in [`main/board.h`](../main/board.h), and the full wiring for the OLED and buttons is in the [README](../README.md#wiring-and-assembly-current-prototype).
+The firmware side of this mapping lives in [`main/board.h`](../main/board.h), and the full wiring for the OLED and rotary encoder is in the [README](../README.md#wiring-and-assembly-current-prototype).
 
 `IO0` does two jobs. At reset it selects the bootloader, and in normal running it's the input for the PHY's 50 MHz clock (`BOARD_ETH_CLOCK_INPUT` in `board.h`). Leave nothing connected to it once the board is flashed.
 
@@ -88,4 +88,4 @@ The same wiring minus the jumper gives a serial console at 115200 baud:
 pio device monitor
 ```
 
-Once Syndetis is running, later updates can go over Wi-Fi or Ethernet from **Settings → Firmware Update**, so the adapter only comes back out for recovery. PlatformIO builds are development builds, as explained in the README. For release images and the saved recovery sets, follow [`RESTORE_USB.md`](../RESTORE_USB.md) instead.
+Once Syndetis is running, later updates can go over Wi-Fi or Ethernet from **Settings → Firmware Update**, so the adapter only comes back out for recovery. With the device in that mode and the computer on its hotspot, `pio run -t ota` uploads the build without opening a browser; the steps are in the [README](../README.md#uploading-from-platformio). PlatformIO builds are development builds, as explained in the README. For release images and the saved recovery sets, follow [`RESTORE_USB.md`](../RESTORE_USB.md) instead.

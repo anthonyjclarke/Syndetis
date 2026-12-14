@@ -58,7 +58,7 @@ void app_main(void)
     int64_t last_refresh = now_ms();
     for (;;) {
         int64_t now = now_ms();
-        buttons_set_repeat(ui_editing());
+        buttons_set_editing(ui_editing());
         uint8_t pressed = buttons_poll(now);
         if (pressed) ui_input(pressed);
         if ((pressed || now - last_refresh >= 250) && ota_update_ui_begin()) {
