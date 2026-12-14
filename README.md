@@ -10,6 +10,8 @@ The idea is simple: connect to a network port, check what is happening, and get 
 
 Syndetis pairs passive **LLDP/CDP** neighbor discovery with user-initiated **PROFINET DCP** discovery on the wired link. The PROFINET scan runs at Layer 2 with wired IPv4 off.
 
+> **About this fork.** This is my fork of [theo79/Syndetis](https://github.com/theo79/Syndetis). The firmware is unchanged. What I've added is a PlatformIO build and notes for the particular board I bought, an `ESP32-ETH01 V1.4` clone of the WT32-ETH01. See [What's different in this fork](#whats-different-in-this-fork) for the board, how I flash it and how I wire it up as a working unit.
+
 ## Industrial Field Testing
 
 | PROFINET discovery | Mobile dashboard status |
@@ -119,6 +121,82 @@ The OLED **Diagnostic Report** item follows **Settings** in the main menu. It sh
 
 JSON reports can be opened in a text editor, such as VS Code, or processed with standard JSON tools. On Linux, `python3 -m json.tool syndetis-diagnostic-report.json` prints the report in a readable format.
 
+## What's different in this fork
+
+Everything in this README outside this section and the PlatformIO notes further down is the original project's documentation, and the firmware in `main/` is the same code as upstream v0.7.0. My changes are about building it and getting it onto my own hardware.
+
+| Area             | Original project                    | This fork                                   |
+|:-----------------|:------------------------------------|:--------------------------------------------|
+| Build            | `idf.py` with ESP-IDF v6.1          | Adds `platformio.ini`; `idf.py` still works |
+| SDK commit check | Enforced in `CMakeLists.txt`        | Skipped for PlatformIO builds, with warning |
+| Board            | WT32-ETH01                          | `ESP32-ETH01 V1.4` clone, same pinout       |
+| Flashing         | `esptool` via `RESTORE_USB.md`      | `pio run -t upload` over USB-UART           |
+| Board docs       | Simplified wiring overview          | Photos, pinout and flashing diagrams        |
+| Firmware         | v0.7.0                              | Unchanged                                   |
+
+PlatformIO bundles ESP-IDF v6.1.1 instead of the pinned v6.1 commit, so anything I build this way is a development build. The details are in [Editing and building in VSCode with PlatformIO](#editing-and-building-in-vscode-with-platformio).
+
+### The board I'm using
+
+| Top | Underside, with the pin labels |
+| :---: | :---: |
+| <img src="docs/images/wt32-eth01-top.jpg" alt="Top of the ESP32-ETH01 V1.4 board" width="380"> | <img src="docs/images/wt32-eth01-bottom.jpg" alt="Underside of the ESP32-ETH01 V1.4 board showing the pin labels" width="380"> |
+
+My board is sold as a WT32-ETH01 but is marked `ESP32-ETH01 V1.4` on the underside. It has an ESP32 module, a LAN8720 Ethernet PHY with a 50 MHz oscillator, and an RJ45 socket. There's no USB socket and there are no BOOT or RESET buttons, so the first firmware goes on through a USB-UART adapter.
+
+The pin labels are only printed on the underside, and three of the pins Syndetis needs aren't labelled with GPIO numbers. GPIO32 is printed as `CFG`, GPIO33 as `485_EN` and GPIO5 as `RXD`. `RXD` is not the same pin as `RX0`: `RX0` and `TX0` are the programming UART.
+
+![ESP32-ETH01 V1.4 pinout with the pins Syndetis uses colour coded](docs/images/wt32-eth01-pinout.svg)
+
+The diagram shows the board component side up with the antenna on the left.
+
+### Flashing it for the first time
+
+![Wiring between a USB-UART adapter and the ESP32-ETH01 for flashing](docs/images/wt32-eth01-flashing.svg)
+
+The adapter must use 3.3V logic on TX and RX.
+
+| USB-UART adapter | Board pin | Notes                                    |
+|:-----------------|:----------|:-----------------------------------------|
+| TX               | `RX0`     | Crossed over                             |
+| RX               | `TX0`     | Crossed over                             |
+| GND              | `GND`     | Any of the board's GND pins              |
+| 5V               | `5V`      | Or power the board from the power bank   |
+| –                | `IO0`     | Jumper to the `GND` pin beside it        |
+
+1. With the board unpowered, fit the `IO0` to `GND` jumper and wire up the adapter.
+2. Power the board. If it was already powered, tap `EN` to `GND` for a moment to reset it into the ROM bootloader.
+3. Upload from the repository root:
+
+   ```bash
+   pio run -t upload
+   ```
+
+4. Remove the `IO0` jumper. `IO0` is also the input for the PHY's 50 MHz clock, so Ethernet won't work with anything left connected to it.
+5. Tap `EN` to `GND` again, or cycle the power, and the board boots into Syndetis.
+
+If the upload can't connect, the board almost certainly isn't in the bootloader, so check the jumper and reset it again. Swapped TX and RX is the other usual cause. The same wiring without the jumper gives a serial console at 115200 baud with `pio device monitor`.
+
+### Wiring it as a working unit
+
+Once it's flashed, the adapter comes off and the board needs an OLED, three buttons and 5V power. This is the same circuit as [Wiring and assembly](#wiring-and-assembly-current-prototype) below, written against the labels actually printed on my board.
+
+| Part               | Connects to board pin | GPIO   | Notes                           |
+|:-------------------|:----------------------|:-------|:--------------------------------|
+| OLED VCC           | `3V3`                 | –      | 3.3V, not 5V                    |
+| OLED GND           | `GND`                 | –      |                                 |
+| OLED SDA           | `CFG`                 | GPIO32 |                                 |
+| OLED SCL           | `485_EN`              | GPIO33 |                                 |
+| UP button          | `IO36`                | GPIO36 | 10 kΩ to `3V3`, button to `GND` |
+| DOWN button        | `IO39`                | GPIO39 | 10 kΩ to `3V3`, button to `GND` |
+| OK button          | `RXD`                 | GPIO5  | 10 kΩ to `3V3`, button to `GND` |
+| Power bank +5V     | `5V`                  | –      | Regulated 5V only               |
+| Power bank 0V      | `GND`                 | –      |                                 |
+
+Each button needs its own 10 kΩ pull-up, because GPIO36 and GPIO39 have no internal pull-ups and the firmware turns them off on GPIO5 as well. GPIO5 is a boot-strapping pin, so I keep my finger off OK whilst the board powers up. With that wired, plug in an Ethernet cable and the OLED should show the splash screen and then the main menu.
+
+There's a longer write-up of the board in [docs/WT32-ETH01.md](docs/WT32-ETH01.md).
+
 ## Hardware — build your own Syndetis
 
 ### Bill of materials (current prototype)
@@ -144,16 +222,6 @@ Current GPIO assignments:
 | UP / DOWN / OK | GPIO36 / GPIO39 / GPIO5 |
 
 The OLED address is detected at `0x3C` or `0x3D`; automatic probing expects exactly one responding address. The authoritative pin mapping and board settings are in [`main/board.h`](main/board.h).
-
-### The board I'm using
-
-| Top | Underside, with the pin labels |
-| :---: | :---: |
-| <img src="docs/images/wt32-eth01-top.jpg" alt="Top of the ESP32-ETH01 V1.4 board" width="380"> | <img src="docs/images/wt32-eth01-bottom.jpg" alt="Underside of the ESP32-ETH01 V1.4 board showing the pin labels" width="380"> |
-
-My board is a WT32-ETH01 clone marked `ESP32-ETH01 V1.4`. The labels on it don't all match the GPIO numbers in the tables here: GPIO32 is printed as `CFG`, GPIO33 as `485_EN` and GPIO5 as `RXD`. I've written up the full pinout, with a diagram of how to wire a USB-UART adapter for the first flash, in [My WT32-ETH01 board and how to flash it](docs/WT32-ETH01.md).
-
-![ESP32-ETH01 V1.4 pinout with the pins Syndetis uses colour coded](docs/images/wt32-eth01-pinout.svg)
 
 ### Wiring and assembly (current prototype)
 
@@ -246,7 +314,7 @@ I do my day-to-day editing in VSCode with PlatformIO, so the repository also car
 pio run
 ```
 
-To flash a board over USB-UART, wire it up as shown in [`docs/WT32-ETH01.md`](docs/WT32-ETH01.md) and run `pio run -t upload`.
+To flash a board over USB-UART, wire it up as shown in [Flashing it for the first time](#flashing-it-for-the-first-time) and run `pio run -t upload`.
 
 The output lands in `.pio/build/wt32-eth01/`. The first build downloads the pioarduino `espressif32` platform (release `61.04.00`) and the `espressif/lan87xx` component, so it takes a while.
 

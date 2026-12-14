@@ -5,6 +5,7 @@
 ### Added
 
 - `docs/WT32-ETH01.md` with photos of my `ESP32-ETH01 V1.4` board, a pinout diagram mapping the printed labels to the GPIOs Syndetis uses, and the USB-UART wiring and PlatformIO steps for the first flash. The README hardware section links to it.
+- README section "What's different in this fork" listing the changes from theo79/Syndetis, with my board, the first-flash procedure and the wiring for a working unit against the labels printed on the board.
 - `platformio.ini` so the project opens, builds and flashes from VSCode with PlatformIO. The sources stay in `main/` and the `idf.py` build is unchanged.
 
 ### Changed
