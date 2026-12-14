@@ -40,3 +40,4 @@ Thumbs.db
 /.pio/
 /sdkconfig.wt32-eth01
 /.vscode/
+/dependencies.lock
