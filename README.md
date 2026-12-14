@@ -145,6 +145,16 @@ Current GPIO assignments:
 
 The OLED address is detected at `0x3C` or `0x3D`; automatic probing expects exactly one responding address. The authoritative pin mapping and board settings are in [`main/board.h`](main/board.h).
 
+### The board I'm using
+
+| Top | Underside, with the pin labels |
+| :---: | :---: |
+| <img src="docs/images/wt32-eth01-top.jpg" alt="Top of the ESP32-ETH01 V1.4 board" width="380"> | <img src="docs/images/wt32-eth01-bottom.jpg" alt="Underside of the ESP32-ETH01 V1.4 board showing the pin labels" width="380"> |
+
+My board is a WT32-ETH01 clone marked `ESP32-ETH01 V1.4`. The labels on it don't all match the GPIO numbers in the tables here: GPIO32 is printed as `CFG`, GPIO33 as `485_EN` and GPIO5 as `RXD`. I've written up the full pinout, with a diagram of how to wire a USB-UART adapter for the first flash, in [My WT32-ETH01 board and how to flash it](docs/WT32-ETH01.md).
+
+![ESP32-ETH01 V1.4 pinout with the pins Syndetis uses colour coded](docs/images/wt32-eth01-pinout.svg)
+
 ### Wiring and assembly (current prototype)
 
 The current build uses a WT32-ETH01, an SH1106 128×64 I²C OLED, three active-low navigation buttons, and three external 10 kΩ pull-up resistors. It is powered from a **regulated 5V USB power bank output connected to the board's 5V and GND pins**, not through a USB connector on the WT32-ETH01.
@@ -203,7 +213,7 @@ This is still prototype hardware; a custom PCB and enclosure are potential futur
 
 1. With power disconnected, assemble the OLED and buttons using the wiring tables above.
 2. Obtain the [current firmware release](https://github.com/theo79/Syndetis/releases/tag/v0.7.0) or build the firmware from source as described below.
-3. Use a 3.3V-logic USB-UART adapter and follow [`RESTORE_USB.md`](RESTORE_USB.md) and the release documentation for initial flashing. A raw OTA application image alone is not a complete blank-device installation.
+3. Use a 3.3V-logic USB-UART adapter and follow [`RESTORE_USB.md`](RESTORE_USB.md) and the release documentation for initial flashing. A raw OTA application image alone is not a complete blank-device installation. The adapter wiring and the PlatformIO upload steps are shown in [`docs/WT32-ETH01.md`](docs/WT32-ETH01.md).
 4. After flashing, boot normally with the programming strap released. Check that the OLED displays the main menu and that all three buttons respond.
 5. Connect to a known working Ethernet port. Check **Link & IP**, then **Switch Info** if the connected equipment advertises LLDP/CDP.
 6. On an authorized test network, run DHCP and ping as appropriate, then release the active IPv4 configuration.
@@ -227,6 +237,20 @@ The application image is generated at `build-final/Syndetis.bin`.
 Linux setup and dependencies are described in [`LINUX_SETUP.md`](LINUX_SETUP.md). On Windows, use an ESP-IDF terminal and the available Python command (`python` or `py -3` instead of `python3`, if needed).
 
 For initial flashing, partition-layout changes, or USB recovery, follow [`RESTORE_USB.md`](RESTORE_USB.md) and the release documentation rather than flashing an old factory image over the current OTA layout.
+
+### Editing and building in VSCode with PlatformIO
+
+I do my day-to-day editing in VSCode with PlatformIO, so the repository also carries a `platformio.ini`. It wraps the same ESP-IDF project without moving anything: the sources stay in `main/`, and `idf.py` builds work exactly as before. Open the folder in VSCode with the PlatformIO extension installed and the `wt32-eth01` environment is picked up automatically, or build from a terminal:
+
+```bash
+pio run
+```
+
+To flash a board over USB-UART, wire it up as shown in [`docs/WT32-ETH01.md`](docs/WT32-ETH01.md) and run `pio run -t upload`.
+
+The output lands in `.pio/build/wt32-eth01/`. The first build downloads the pioarduino `espressif32` platform (release `61.04.00`) and the `espressif/lan87xx` component, so it takes a while.
+
+One difference matters. That platform bundles ESP-IDF v6.1.1 as a packaged copy, so the pinned SDK commit check in `CMakeLists.txt` is skipped for PlatformIO builds and CMake prints a warning saying so. Treat PlatformIO builds as development builds. Release images should still come from `idf.py` against the pinned commit, followed by `scripts/verify_build.py`.
 
 ### Tests
 

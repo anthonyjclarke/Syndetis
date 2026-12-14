@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased] 15-12-2026
+
+### Added
+
+- `docs/WT32-ETH01.md` with photos of my `ESP32-ETH01 V1.4` board, a pinout diagram mapping the printed labels to the GPIOs Syndetis uses, and the USB-UART wiring and PlatformIO steps for the first flash. The README hardware section links to it.
+- `platformio.ini` so the project opens, builds and flashes from VSCode with PlatformIO. The sources stay in `main/` and the `idf.py` build is unchanged.
+
+### Changed
+
+- `CMakeLists.txt` skips the pinned SDK commit check when PlatformIO sets `SYNDETIS_PLATFORMIO`, and warns that the result is a development build. PlatformIO's packaged ESP-IDF is v6.1.1 with no Git metadata, so the check could never pass there.
+- `.gitignore` covers `.pio/`, `.vscode/` and the generated `sdkconfig.wt32-eth01`.
+
 ## v0.7.0 — November 27, 2026
 
 - Added OLED-initiated PROFINET DCP Identify All discovery on the local Ethernet segment. Discovery works without an IPv4 address on the tester's wired interface. Passive LLDP/CDP remains available under Switch Info.

@@ -4,10 +4,16 @@ set(IDF_TARGET "esp32" CACHE STRING "Syndetis target")
 if(NOT IDF_TARGET STREQUAL "esp32")
     message(FATAL_ERROR "Syndetis5C requires ESP32")
 endif()
-execute_process(COMMAND git -C "$ENV{IDF_PATH}" rev-parse HEAD
-    OUTPUT_VARIABLE SYNDETIS_SDK_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE SYNDETIS_SDK_RESULT)
-if(NOT SYNDETIS_SDK_RESULT EQUAL 0 OR NOT SYNDETIS_SDK_COMMIT STREQUAL "fff9895c82d744c7237be8847347bdd1b07c6643")
-    message(FATAL_ERROR "Use the official ESP-IDF v6.1 Git checkout; see LINUX_SETUP.md")
+# PlatformIO (platformio.ini sets SYNDETIS_PLATFORMIO) uses a packaged SDK with no
+# Git metadata, so the commit check only applies to idf.py release builds.
+if(SYNDETIS_PLATFORMIO)
+    message(WARNING "PlatformIO development build: SDK commit not verified; not a release build")
+else()
+    execute_process(COMMAND git -C "$ENV{IDF_PATH}" rev-parse HEAD
+        OUTPUT_VARIABLE SYNDETIS_SDK_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE RESULT_VARIABLE SYNDETIS_SDK_RESULT)
+    if(NOT SYNDETIS_SDK_RESULT EQUAL 0 OR NOT SYNDETIS_SDK_COMMIT STREQUAL "fff9895c82d744c7237be8847347bdd1b07c6643")
+        message(FATAL_ERROR "Use the official ESP-IDF v6.1 Git checkout; see LINUX_SETUP.md")
+    endif()
 endif()
 if(NOT DEFINED SDKCONFIG)
     set(SDKCONFIG "${CMAKE_BINARY_DIR}/sdkconfig" CACHE FILEPATH "Generated local configuration")
