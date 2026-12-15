@@ -35,3 +35,9 @@ __pycache__/
 Thumbs.db
 *.core
 *.dmp
+
+# PlatformIO build output, generated configuration and editor state.
+/.pio/
+/sdkconfig.wt32-eth01*
+/.vscode/
+/dependencies.lock
