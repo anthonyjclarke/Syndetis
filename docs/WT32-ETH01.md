@@ -1,6 +1,6 @@
 # My WT32-ETH01 board and how to flash it
 
-This is the board I'm building Syndetis on. It's sold as a WT32-ETH01, although mine is a clone marked `ESP32-ETH01 V1.4` on the underside. It has no USB socket and no BOOT or RESET buttons, so getting the first firmware onto it takes a USB-UART adapter and a jumper wire. I wrote this page so I don't have to work the pin labels out again next time.
+This is the board I tested with the Syndetis rotary encoder build (`wt32-eth01-encoder`) and an HW-040 module. It's sold as a WT32-ETH01, although mine is a clone marked `ESP32-ETH01 V1.4` on the underside. It has no USB socket and no BOOT or RESET buttons, so getting the first firmware onto it takes a USB-UART adapter and a jumper wire. I wrote this page so I don't have to work the pin labels out again next time.
 
 ---
 
@@ -18,28 +18,28 @@ The pin labels are only printed on the underside, which is awkward once the boar
 
 ## Pin labels and what Syndetis uses
 
-![Pinout of the ESP32-ETH01 V1.4 with the pins Syndetis uses colour coded](images/wt32-eth01-pinout.svg)
+![ESP32-ETH01 V1.4 physical pinout for the tested rotary encoder build](images/wt32-eth01-pinout.png)
 
-The diagram shows the board component side up with the antenna on the left, which is how it sits on my bench. Each row has 13 pins.
+The diagram shows the board component side up, rotated clockwise from the top photo so the antenna is at the top and the RJ45 socket at the bottom. Each header has 13 pins. The callouts show my encoder connections, and the same three GPIOs take the original buttons instead, as listed below.
 
-The catch is that three of the pins Syndetis needs aren't labelled with GPIO numbers. `CFG` is GPIO32, `485_EN` is GPIO33 and `RXD` is GPIO5. Note that `RXD` is not the same pin as `RX0`: `RX0` and `TX0` are the programming UART, whilst `RXD` and `TXD` are GPIO5 and GPIO17.
+The catch is that three of the pins Syndetis needs aren't labelled with GPIO numbers. `CFG` is GPIO32, `485_EN` is GPIO33 and `RXD` is GPIO5. `RXD` is not the same pin as `RX0`: `RX0` and `TX0` are the programming UART, whilst `RXD` and `TXD` are GPIO5 and GPIO17.
 
 | Board label | GPIO   | Syndetis use                             |
 |:------------|:-------|:-----------------------------------------|
 | `CFG`       | GPIO32 | OLED SDA                                 |
 | `485_EN`    | GPIO33 | OLED SCL                                 |
-| `IO39`      | GPIO39 | Rotary encoder CLK                       |
-| `IO36`      | GPIO36 | Rotary encoder DT                        |
-| `RXD`       | GPIO5  | Rotary encoder SW (push switch)          |
-| `3V3`       | –      | OLED VCC and encoder `+`                 |
+| `IO36`      | GPIO36 | UP button, or encoder DT                 |
+| `IO39`      | GPIO39 | DOWN button, or encoder CLK              |
+| `RXD`       | GPIO5  | OK button, or encoder SW (push switch)   |
+| `3V3`       | –      | OLED VCC, button pull-ups or encoder `+` |
 | `5V`        | –      | Power in from the power bank             |
-| `GND`       | –      | OLED GND, encoder GND, power return      |
+| `GND`       | –      | OLED GND, input returns, power return    |
 | `TX0`       | GPIO1  | Flashing and serial monitor              |
 | `RX0`       | GPIO3  | Flashing and serial monitor              |
 | `IO0`       | GPIO0  | Held to GND to flash, Ethernet clock in  |
 | `EN`        | –      | Reset when tapped to GND                 |
 
-The firmware side of this mapping lives in [`main/board.h`](../main/board.h), and the full wiring for the OLED and rotary encoder is in the [README](../README.md#wiring-and-assembly-current-prototype).
+The firmware side of this mapping lives in [`main/board.h`](../main/board.h). The three input pins go either to the original UP, DOWN and OK buttons, each with a 10 kΩ pull-up to 3V3, or to a rotary encoder module, which is what I fitted. The firmware is built for one or the other with `BOARD_INPUT` in `board.h`; the README covers that under [Buttons or a rotary encoder](../README.md#buttons-or-a-rotary-encoder). The full wiring for my OLED and encoder is in [Wiring it as a working unit](../README.md#wiring-it-as-a-working-unit), and the [original three-button wiring](../README.md#wiring-and-assembly-current-prototype) is further up the README.
 
 `IO0` does two jobs. At reset it selects the bootloader, and in normal running it's the input for the PHY's 50 MHz clock (`BOARD_ETH_CLOCK_INPUT` in `board.h`). Leave nothing connected to it once the board is flashed.
 
@@ -47,9 +47,9 @@ The firmware side of this mapping lives in [`main/board.h`](../main/board.h), an
 
 ## Connecting it for the first flash
 
-![Wiring between a USB-UART adapter and the ESP32-ETH01 for flashing](images/wt32-eth01-flashing.svg)
+![USB-UART flashing connections for the ESP32-ETH01 V1.4 tested with the rotary encoder build](images/wt32-eth01-flashing.png)
 
-The adapter must use 3.3V logic on TX and RX. Five connections are needed, plus the jumper.
+The adapter must use 3.3V logic on TX and RX. It takes four connections to the adapter, plus the `IO0` to `GND` jumper. USB goes to the adapter, because the board has no socket of its own.
 
 | USB-UART adapter | Board pin | Notes                                    |
 |:-----------------|:----------|:-----------------------------------------|
@@ -59,7 +59,7 @@ The adapter must use 3.3V logic on TX and RX. Five connections are needed, plus 
 | 5V               | `5V`      | Or power the board from the power bank   |
 | –                | `IO0`     | Jumper to the `GND` pin beside it        |
 
-`IO0` and a `GND` pin sit next to each other on the top row, so a single short jumper between them does the job. I power the board through its `5V` pin, either from the adapter's 5V output or from the power bank with the grounds joined. I wouldn't rely on an adapter's 3.3V pin to run the ESP32 and the Ethernet PHY together.
+`IO0` and a `GND` pin sit next to each other on the right-hand header in the diagram, so a single short jumper between them does the job. I power the board through its `5V` pin, either from the adapter's 5V output or from the power bank with the grounds joined. I wouldn't rely on an adapter's 3.3V pin to run the ESP32 and the Ethernet PHY together.
 
 ---
 

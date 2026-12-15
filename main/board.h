@@ -3,9 +3,25 @@
 // The only location for board wiring and OLED module adjustments.
 #define BOARD_SDA 32
 #define BOARD_SCL 33
-// Rotary encoder module (KY-040 style): CLK and DT are pulled up to 3V3 by the
-// module's own 10 k resistors (GPIO36/39 have no internal pulls); the firmware
-// enables the internal pull-up on the push switch.
+
+// Input hardware. Set BOARD_INPUT to the one you are assembling:
+//   INPUT_BUTTONS  three push buttons, UP / DOWN / OK (the original design)
+//   INPUT_ENCODER  a rotary encoder module with push switch (KY-040 / HW-040)
+// Both use the same three GPIOs and drive the same menus. The PlatformIO
+// environments in platformio.ini set this from the command line instead.
+#define INPUT_BUTTONS 0
+#define INPUT_ENCODER 1
+#ifndef BOARD_INPUT
+#define BOARD_INPUT INPUT_BUTTONS
+#endif
+
+// INPUT_BUTTONS: active LOW, each with an external 10 k pull-up to 3V3.
+#define BOARD_UP 36
+#define BOARD_DOWN 39
+#define BOARD_OK 5
+// INPUT_ENCODER: CLK and DT are pulled up to 3V3 by the module's own 10 k
+// resistors (GPIO36/39 have no internal pulls); the firmware enables the
+// internal pull-up on the push switch.
 #define BOARD_ENC_CLK 39
 #define BOARD_ENC_DT 36
 #define BOARD_ENC_SW 5
@@ -19,7 +35,7 @@
 #define BUTTON_DEBOUNCE_MS 30
 #define BUTTON_HOLD_MS 500
 #define SPLASH_DURATION_MS 3000
-// Set to 1 if clockwise moves the menu up instead of down.
+// INPUT_ENCODER only. Set to 1 if clockwise moves the menu up instead of down.
 #define ENCODER_REVERSE 0
 // Editor pages only: a detent within ENCODER_FAST_MS of the previous one in the
 // same direction counts as ENCODER_FAST_STEPS steps.

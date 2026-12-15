@@ -1,8 +1,7 @@
-// Actual portable firmware parser/table/encoder logic, compiled with a host C compiler.
+// Actual portable firmware parser/table/button logic, compiled with a host C compiler.
 // All frames are synthetic. This does not test the Ethernet MAC, RF or hardware GPIOs.
 #include "neighbors.h"
 #include "button_logic.h"
-#include "board.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -209,73 +208,48 @@ static void lifecycle_tests(void)
     CHECK(table.records[0].protocol != table.records[1].protocol); // Never merge protocols.
 }
 
-#define U(pressed,detents,now) button_logic_update(&s,pressed,detents,now)
-static int turn(encoder_t *e, const uint8_t *ab, int count)
-{
-    int steps = 0;
-    for (int i = 0; i < count; ++i) steps += encoder_decode(e, ab[i]);
-    return steps;
-}
-
 static void button_tests(void)
 {
-    // Quadrature: ab = CLK<<1 | DT, idle 3. Clockwise drops CLK first.
-    encoder_t e = {.ab = 3};
-    const uint8_t cw[] = {1,0,2,3}, ccw[] = {2,0,1,3};
-    CHECK(turn(&e,cw,4)==1); CHECK(turn(&e,ccw,4)==-1);
-    CHECK(turn(&e,cw,4)+turn(&e,cw,4)==2);
-    const uint8_t bounce[] = {1,3,1,3,1,0,1,0,2,0,2,3,2,3};
-    CHECK(turn(&e,bounce,14)==1);
-    const uint8_t half_back[] = {1,0,1,3}, glitch[] = {3,3,3};
-    CHECK(turn(&e,half_back,4)==0); CHECK(turn(&e,glitch,3)==0);
-    const uint8_t missed_edge[] = {1,0,3}; // One lost interrupt still gives the detent.
-    CHECK(turn(&e,missed_edge,3)==1);
-
     button_logic_t s;
-    button_logic_reset(&s,false);
-    CHECK(!U(0,3,0)); CHECK(!U(0,0,30)); // Rotation before arming is discarded.
-    CHECK(!U(0,0,35));
-    CHECK(!U(1,0,40)); CHECK(!U(1,0,70));
-    CHECK(!U(1,0,569));
-    CHECK(U(1,0,570)==BUTTON_BACK);
-    CHECK(!U(1,0,2000));
-    CHECK(!U(0,0,2010)); CHECK(!U(0,0,2040)); // Suppress short.
-    CHECK(!U(1,0,2100)); CHECK(!U(1,0,2130));
-    CHECK(!U(1,2,2150)); // Turning while pressed is ignored.
-    CHECK(!U(0,0,2200)); CHECK(U(0,0,2230)==BUTTON_OK);
-    CHECK(!U(0,0,2300));
-    // Menus: clockwise is DOWN, one event per detent, queued one per poll.
-    CHECK(U(0,1,2400)==BUTTON_DOWN); CHECK(!U(0,0,2410));
-    CHECK(U(0,-1,2500)==BUTTON_UP); CHECK(!U(0,0,2510));
-    CHECK(U(0,3,2600)==BUTTON_DOWN); CHECK(U(0,0,2610)==BUTTON_DOWN);
-    CHECK(U(0,0,2620)==BUTTON_DOWN); CHECK(!U(0,0,2630));
-    CHECK(U(0,2,2700)==BUTTON_DOWN); CHECK(U(0,-1,2710)==BUTTON_UP); // Reversal drops the queue.
-    CHECK(!U(0,0,2720));
-    CHECK(U(0,1,2730)==BUTTON_DOWN); CHECK(U(0,1,2740)==BUTTON_DOWN); // Fast, but no repeats in menus.
-    CHECK(!U(0,0,2750));
-    // Editors: clockwise is UP; a fast same-direction detent adds repeat steps.
-    s.editing=true;
-    CHECK(U(0,1,3000)==BUTTON_UP); CHECK(!U(0,0,3010));
-    CHECK(U(0,1,3200)==BUTTON_UP); CHECK(!U(0,0,3210)); // Slow turn: single steps.
-    CHECK(U(0,1,3240)==BUTTON_UP);
-    for (int i = 1; i < ENCODER_FAST_STEPS; ++i) CHECK(U(0,0,3240+10*i)==BUTTON_UP_REPEAT);
-    CHECK(!U(0,0,3300));
-    CHECK(U(0,-1,3310)==BUTTON_DOWN); CHECK(!U(0,0,3320)); // Reversal is never boosted.
-    CHECK(U(0,-1,3330)==BUTTON_DOWN); CHECK(U(0,0,3340)==BUTTON_DOWN_REPEAT);
-    s.editing=false; CHECK(!U(0,0,3350)); // Leaving the editor drops queued repeats.
-    // A press takes the poll; the queued detent follows on the next one.
-    CHECK(!U(1,0,4000)); CHECK(!U(1,0,4030)); CHECK(!U(0,0,4040));
-    button_logic_reset(&s,true); // Held through splash cannot navigate.
-    CHECK(!U(1,0,0)); CHECK(!U(1,0,1000));
-    CHECK(!U(0,0,1010)); CHECK(!U(0,0,1040));
-    CHECK(!U(1,0,1050)); CHECK(!U(1,0,1080));
-    CHECK(!U(0,0,1100)); CHECK(!U(1,0,1110)); // Release bounce.
-    CHECK(!U(0,0,1120)); CHECK(U(0,0,1150)==BUTTON_OK);
+    button_logic_reset(&s,0);
+    CHECK(!button_logic_update(&s,0,0)); CHECK(!button_logic_update(&s,0,30));
+    CHECK(!button_logic_update(&s,BUTTON_OK,40)); CHECK(!button_logic_update(&s,BUTTON_OK,70));
+    CHECK(!button_logic_update(&s,BUTTON_OK,569));
+    CHECK(button_logic_update(&s,BUTTON_OK,570)==BUTTON_BACK);
+    CHECK(!button_logic_update(&s,BUTTON_OK,2000));
+    CHECK(!button_logic_update(&s,0,2010)); CHECK(!button_logic_update(&s,0,2040)); // Suppress short.
+    CHECK(!button_logic_update(&s,BUTTON_OK,2100)); CHECK(!button_logic_update(&s,BUTTON_OK,2130));
+    CHECK(!button_logic_update(&s,0,2200)); CHECK(button_logic_update(&s,0,2230)==BUTTON_OK);
+    CHECK(!button_logic_update(&s,0,2300));
+    CHECK(!button_logic_update(&s,BUTTON_UP,2310)); CHECK(button_logic_update(&s,BUTTON_UP,2340)==BUTTON_UP);
+    CHECK(!button_logic_update(&s,BUTTON_UP,4000));
+    // Editor-only repeat, saturation tested by the actual UI suite.
+    s.repeat_enabled=true;
+    CHECK(button_logic_update(&s,BUTTON_UP,4001)==BUTTON_UP_REPEAT);
+    CHECK(!button_logic_update(&s,BUTTON_UP,4050));
+    CHECK(!button_logic_update(&s,BUTTON_UP,4051));
+    CHECK(button_logic_update(&s,BUTTON_UP,4140)==BUTTON_UP_REPEAT);
+    CHECK(!button_logic_update(&s,BUTTON_UP,4189));
+    CHECK(button_logic_update(&s,BUTTON_UP,4190)==BUTTON_UP_REPEAT);
+    CHECK(!button_logic_update(&s,0,4200)); // Raw release suppresses a repeat during debounce.
+    button_logic_reset(&s,0);button_logic_update(&s,0,0);button_logic_update(&s,0,30);
+    s.repeat_enabled=true;button_logic_update(&s,BUTTON_DOWN,40);
+    CHECK(button_logic_update(&s,BUTTON_DOWN,70)==BUTTON_DOWN);
+    CHECK(!button_logic_update(&s,BUTTON_DOWN,519));
+    CHECK(button_logic_update(&s,BUTTON_DOWN,520)==BUTTON_DOWN_REPEAT);
+    CHECK(!button_logic_update(&s,BUTTON_DOWN,699));
+    CHECK(button_logic_update(&s,BUTTON_DOWN,700)==BUTTON_DOWN_REPEAT);
+    button_logic_reset(&s,BUTTON_OK); // Held through splash cannot navigate.
+    CHECK(!button_logic_update(&s,BUTTON_OK,0)); CHECK(!button_logic_update(&s,BUTTON_OK,1000));
+    CHECK(!button_logic_update(&s,0,1010)); CHECK(!button_logic_update(&s,0,1040));
+    CHECK(!button_logic_update(&s,BUTTON_OK,1050)); CHECK(!button_logic_update(&s,BUTTON_OK,1080));
+    CHECK(!button_logic_update(&s,0,1100)); CHECK(!button_logic_update(&s,BUTTON_OK,1110)); // Release bounce.
+    CHECK(!button_logic_update(&s,0,1120)); CHECK(button_logic_update(&s,0,1150)==BUTTON_OK);
 }
 
 int main(void)
 {
     parser_tests(); lifecycle_tests(); button_tests();
-    printf("PASS: LLDP/CDP framing/fields/checksums, bounds, long text, expiry/withdrawal, capacity, sessions, encoder decode/queue/acceleration, OK debounce/hold\n");
+    printf("PASS: LLDP/CDP framing/fields/checksums, bounds, long text, expiry/withdrawal, capacity, sessions, OK debounce/hold\n");
     return 0;
 }

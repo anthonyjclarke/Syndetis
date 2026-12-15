@@ -11,7 +11,7 @@ static bool started;
 void ota_update_start(void) {}
 void buttons_init(void) {}
 void buttons_require_release(void) {}
-void buttons_set_editing(bool editing) {(void)editing;}
+void buttons_set_repeat(bool repeat) {(void)repeat;}
 uint8_t buttons_poll(int64_t now) {(void)now;return ++polls==1?BUTTON_OK:0;}
 esp_err_t display_init(void) {return ESP_OK;}
 esp_err_t display_present(void) {

@@ -4,22 +4,25 @@
 
 ### Added
 
+- A rotary encoder as an optional input in place of the three push buttons, chosen at build time with `BOARD_INPUT` in `main/board.h`. `INPUT_BUTTONS` is the default and builds the original UP / DOWN / OK firmware unchanged. `INPUT_ENCODER` builds for an HW-040 (KY-040) module: turning moves through menus, pressing the knob is OK and holding it for 500 ms is back. CLK is on GPIO39, DT on GPIO36 and SW on GPIO5, the same three pins the buttons use. The module supplies the pull-ups on CLK and DT, and the firmware enables the internal pull-up on GPIO5 for the encoder build only.
+- `main/encoder.c` and `main/encoder_logic.c`, which implement the existing `buttons.h` interface for the encoder. `buttons.c` and `button_logic.c` are the original files, apart from a build guard in `buttons.c`. The UI and main loop are untouched.
+- `tests/encoder_test.c`, host tests for the encoder decoder, queueing and acceleration, run by `scripts/run_tests.py` alongside the original button tests.
+- `docs/images/wiring_simple_encoder.png`, the encoder wiring adapted from the original project's `wiring_simple.png` to match its illustration style. The README uses this image as its encoder wiring overview.
 - `docs/WT32-ETH01.md` with photos of my `ESP32-ETH01 V1.4` board, a pinout diagram mapping the printed labels to the GPIOs Syndetis uses, and the USB-UART wiring and PlatformIO steps for the first flash. The README hardware section links to it.
 - README section "What's different in this fork" listing the changes from theo79/Syndetis, with my board, the first-flash procedure and the wiring for a working unit against the labels printed on the board.
 - `scripts/build_docs_html.py`, which builds `docs/Syndetis-documentation.html`: every Markdown document in the repository as one self-contained page, with a sidebar, embedded images and working links between documents.
 - `platformio.ini` so the project opens, builds and flashes from VSCode with PlatformIO. The sources stay in `main/` and the `idf.py` build is unchanged.
-
 - `scripts/pio_ota.py` and a `pio run -t ota` target, which uploads the built firmware through the device's own Firmware Update page over its hotspot or Ethernet. The firmware side is unchanged.
-- `docs/images/wiring_encoder.svg`, a new wiring overview showing the OLED, the rotary encoder and the power bank against the pin labels printed on the board.
 
 ### Changed
 
-- Navigation now uses an HW-040 (KY-040) rotary encoder module in place of the three push buttons. Turning it moves through menus, pressing the knob is OK and holding it for 500 ms is back. CLK is on GPIO39, DT on GPIO36 and SW stays on GPIO5. The three external 10 kΩ pull-ups are gone: the module pulls up CLK and DT, and the firmware now enables the internal pull-up on GPIO5.
-- Rotation is decoded in a GPIO interrupt with a quadrature state table, because the 10 ms main loop poll is too slow to follow the encoder. In the numeric editors clockwise increases the value and a quick turn steps it five at a time, which replaces the old hold-to-repeat. `ENCODER_REVERSE`, `ENCODER_FAST_MS` and `ENCODER_FAST_STEPS` in `main/board.h` tune it.
-- `buttons_set_repeat()` is renamed `buttons_set_editing()`, and the Device Info page lists the encoder pins.
-- README, `docs/WT32-ETH01.md` and the pinout diagram describe the encoder wiring. `docs/images/wiring_simple.png` is no longer referenced.
+- The README presents the original three-button hardware, build and update instructions first, followed by "My alternative version" with my board, the rotary encoder wiring and controls, and the PlatformIO notes. `docs/WT32-ETH01.md` describes both input options. The original three-button wiring and `docs/images/wiring_simple.png` stay as the reference for that build.
+- The pinout, USB-UART flashing and encoder wiring illustrations now share the original wiring overview's style and show my `ESP32-ETH01 V1.4` board. The encoder image drops the generic board's USB socket, and the pinout highlights the encoder connections.
+- The rotary encoder is decoded in a GPIO interrupt with a quadrature state table, because the 10 ms main loop poll is too slow to follow it. On the HW-040, DT drops first on a clockwise turn, and I confirmed the direction on my own unit. In the numeric editors clockwise increases the value and a quick turn steps it five at a time, which stands in for the buttons' hold-to-repeat. `ENCODER_REVERSE`, `ENCODER_FAST_MS` and `ENCODER_FAST_STEPS` in `main/board.h` tune it.
+- The Device Info page lists the button pins or the encoder pins, whichever the firmware was built for.
+- `platformio.ini` has two environments, `wt32-eth01` for buttons and `wt32-eth01-encoder` for the encoder. `default_envs` is `wt32-eth01-encoder` in this fork, to match my unit.
 - `CMakeLists.txt` skips the pinned SDK commit check when PlatformIO sets `SYNDETIS_PLATFORMIO`, and warns that the result is a development build. PlatformIO's packaged ESP-IDF is v6.1.1 with no Git metadata, so the check could never pass there.
-- `.gitignore` covers `.pio/`, `.vscode/` and the generated `sdkconfig.wt32-eth01`.
+- `.gitignore` covers `.pio/`, `.vscode/` and the generated `sdkconfig.wt32-eth01*` files.
 
 ## v0.7.0 — November 27, 2026
 

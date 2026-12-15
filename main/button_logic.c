@@ -2,39 +2,37 @@
 #include "board.h"
 #include <string.h>
 
-int encoder_decode(encoder_t *e, uint8_t ab)
-{
-    // Indexed by (previous << 2) | current. Clockwise runs 3 -> 1 -> 0 -> 2 -> 3.
-    // Contact bounce steps back and forth and cancels; a glitch that has gone by
-    // the time the pins are read is "no change" and scores 0.
-    static const int8_t quarter[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
-    e->quarters += quarter[((e->ab & 3) << 2) | (ab & 3)];
-    e->ab = ab & 3;
-    if (e->ab != 3) return 0;
-    int step = e->quarters >= 2 ? 1 : e->quarters <= -2 ? -1 : 0;
-    e->quarters = 0;
-    return step;
-}
-
-void button_logic_reset(button_logic_t *s, bool pressed)
+void button_logic_reset(button_logic_t *s, uint8_t pressed)
 {
     memset(s, 0, sizeof(*s));
-    s->released_since = s->changed = -1;
-    s->raw = s->stable = pressed;
+    s->released_since = -1;
+    for (int i = 0; i < 3; ++i) {
+        s->keys[i].raw = s->keys[i].stable = (pressed & (1U << i)) != 0;
+        s->keys[i].changed = -1;
+    }
 }
 
-uint8_t button_logic_update(button_logic_t *s, bool pressed, int detents, int64_t now)
+uint8_t button_logic_update(button_logic_t *s, uint8_t pressed, int64_t now)
 {
     uint8_t events = 0;
-    if (pressed != s->raw || s->changed < 0) { s->raw = pressed; s->changed = now; }
-    if (now - s->changed >= BUTTON_DEBOUNCE_MS && s->stable != pressed) {
-        s->stable = pressed;
-        if (s->armed) {
-            if (pressed) {
-                s->ok_since = now; s->ok_active = true; s->long_sent = false;
-            } else if (s->ok_active) {
-                if (!s->long_sent) events |= now - s->ok_since >= BUTTON_HOLD_MS ? BUTTON_BACK : BUTTON_OK;
-                s->ok_active = false;
+    for (int i = 0; i < 3; ++i) {
+        bool down = (pressed & (1U << i)) != 0;
+        if (down != s->keys[i].raw || s->keys[i].changed < 0) {
+            s->keys[i].raw = down; s->keys[i].changed = now;
+        }
+        if (now - s->keys[i].changed >= BUTTON_DEBOUNCE_MS && s->keys[i].stable != down) {
+            s->keys[i].stable = down;
+            if (s->armed) {
+                if (i < 2 && down) {
+                    events |= 1U << i;
+                    s->keys[i].pressed_since = s->keys[i].repeated = now;
+                }
+                else if (i == 2 && down) {
+                    s->ok_since = now; s->ok_active = true; s->long_sent = false;
+                } else if (i == 2 && s->ok_active) {
+                    if (!s->long_sent) events |= now - s->ok_since >= BUTTON_HOLD_MS ? BUTTON_BACK : BUTTON_OK;
+                    s->ok_active = false;
+                }
             }
         }
     }
@@ -44,29 +42,19 @@ uint8_t button_logic_update(button_logic_t *s, bool pressed, int detents, int64_
         else if (now - s->released_since >= BUTTON_DEBOUNCE_MS) s->armed = true;
         return 0;
     }
-    if (s->ok_active && s->stable && !s->long_sent && now - s->ok_since >= BUTTON_HOLD_MS) {
+    if (s->ok_active && s->keys[2].stable && !s->long_sent && now - s->ok_since >= BUTTON_HOLD_MS) {
         s->long_sent = true;
         events |= BUTTON_BACK;
     }
-    // Turning while the switch is down is ignored, so a press cannot move the selection.
-    if (s->ok_active) { s->pending = s->boost = 0; return events; }
-    if (detents) {
-        int direction = detents > 0 ? 1 : -1;
-        if (direction != s->last_direction) s->pending = s->boost = 0;
-        s->pending += detents;
-        if (s->editing && direction == s->last_direction && now - s->last_step <= ENCODER_FAST_MS)
-            s->boost += detents * (ENCODER_FAST_STEPS - 1);
-        s->last_direction = direction; s->last_step = now;
-    }
-    if (!s->editing) s->boost = 0;
-    if (!events && (s->pending || s->boost)) {
-        int *queue = s->pending ? &s->pending : &s->boost;
-        bool clockwise = *queue > 0;
-        *queue -= clockwise ? 1 : -1;
-        // Menus: clockwise moves down the list. Editors: clockwise increases the value.
-        bool up = (clockwise == s->editing) != (ENCODER_REVERSE != 0);
-        if (queue == &s->pending) events = up ? BUTTON_UP : BUTTON_DOWN;
-        else events = up ? BUTTON_UP_REPEAT : BUTTON_DOWN_REPEAT;
+    // Repeats are enabled only by decimal/prefix editor pages. A release or any
+    // simultaneous key suppresses them; debounce and OK semantics are unchanged.
+    if (!events && s->repeat_enabled) for (int i = 0; i < 2; ++i) {
+        int64_t held = now - s->keys[i].pressed_since;
+        if (pressed == (1U << i) && s->keys[i].stable && held >= 450 &&
+            now - s->keys[i].repeated >= (held >= 1800 ? 50 : 180)) {
+            s->keys[i].repeated = now;
+            events |= i ? BUTTON_DOWN_REPEAT : BUTTON_UP_REPEAT;
+        }
     }
     return events;
 }
